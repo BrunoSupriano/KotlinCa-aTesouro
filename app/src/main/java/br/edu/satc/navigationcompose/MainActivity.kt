@@ -1,133 +1,116 @@
 package br.edu.satc.navigationcompose
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import br.edu.satc.navigationcompose.data.clues
+import br.edu.satc.navigationcompose.screens.ClueScreen
+import br.edu.satc.navigationcompose.screens.HomeScreen
+import br.edu.satc.navigationcompose.screens.TreasureScreen
 import br.edu.satc.navigationcompose.ui.theme.NavigationComposeTheme
+import br.edu.satc.navigationcompose.viewmodel.GameViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             NavigationComposeTheme {
-                val navigationController = rememberNavController()
-                NavHost(navController = navigationController, startDestination = "tela01") {
-                    composable("tela01") {
-                        Tela01(
-                            { navigationController.navigate("tela02") },
-                            { navigationController.navigate("tela03") })
+                val navController = rememberNavController()
+                val gameViewModel: GameViewModel = viewModel()
+
+                // Duração padrão das animações de transição
+                val transitionDuration = 350
+
+                NavHost(
+                    navController = navController,
+                    startDestination = "home",
+                    // Animação de entrada: nova tela desliza da direita
+                    enterTransition = {
+                        slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = tween(transitionDuration)
+                        ) + fadeIn(tween(transitionDuration))
+                    },
+                    // Animação de saída: tela atual sai pela esquerda
+                    exitTransition = {
+                        slideOutHorizontally(
+                            targetOffsetX = { -it },
+                            animationSpec = tween(transitionDuration)
+                        ) + fadeOut(tween(transitionDuration))
+                    },
+                    // Animação ao voltar (pop): tela anterior volta da esquerda
+                    popEnterTransition = {
+                        slideInHorizontally(
+                            initialOffsetX = { -it },
+                            animationSpec = tween(transitionDuration)
+                        ) + fadeIn(tween(transitionDuration))
+                    },
+                    // Animação de saída ao voltar: tela atual sai pela direita
+                    popExitTransition = {
+                        slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = tween(transitionDuration)
+                        ) + fadeOut(tween(transitionDuration))
                     }
-                    composable("tela02") {
-                        Tela02(
-                            { navigationController.navigate("tela01") },
-                            { navigationController.navigate("tela03") })
+                ) {
+
+                    // Ação compartilhada: voltar para Home limpando a pilha
+                    val goHome: () -> Unit = {
+                        navController.navigate("home") {
+                            popUpTo("home") { inclusive = true }
+                        }
                     }
 
-                    composable("tela03") {
-                        Tela03(
-                            { navigationController.navigate("tela01") },
-                            { navigationController.navigate("tela02") })
+                    composable("home") {
+                        HomeScreen(
+                            onStartGame = {
+                                gameViewModel.startGame()
+                                navController.navigate("clue/0")
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = "clue/{index}",
+                        arguments = listOf(navArgument("index") { type = NavType.IntType })
+                    ) { backStackEntry ->
+                        val index = backStackEntry.arguments?.getInt("index") ?: 0
+                        ClueScreen(
+                            clueIndex = index,
+                            onNext = { nextIndex ->
+                                if (nextIndex >= clues.size) {
+                                    navController.navigate("treasure") {
+                                        popUpTo("home")
+                                    }
+                                } else {
+                                    navController.navigate("clue/$nextIndex")
+                                }
+                            },
+                            onBack = { navController.popBackStack() },
+                            onGoHome = goHome
+                        )
+                    }
+
+                    composable("treasure") {
+                        TreasureScreen(
+                            gameViewModel = gameViewModel,
+                            onRestart = goHome,
+                            onGoHome = goHome
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Tela01(onNavigateToScreen02: () -> Unit, onNavigateToScreen03: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top
-    ) {
-        Text(text = "Tela 01", fontSize = 36.sp, fontFamily = FontFamily.Cursive)
-        Button(
-            onClick = { onNavigateToScreen02() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Green)
-        ) {
-            Text(text = "Tela 2")
-        }
-        Button(
-            onClick = { onNavigateToScreen03() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
-        ) {
-            Text(text = "Tela 3")
-        }
-    }
-}
-
-@Composable
-fun Tela02(onNavigateToScreen01: () -> Unit, onNavigateToScreen03: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top
-    ) {
-        Text(text = "Tela 02", fontSize = 36.sp, fontFamily = FontFamily.Cursive)
-        Button(
-            onClick = { onNavigateToScreen01() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Blue)
-        ) {
-            Text(text = "Tela 1")
-        }
-        Button(
-            onClick = { onNavigateToScreen03() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
-        ) {
-            Text(text = "Tela 3")
-        }
-    }
-}
-
-@Composable
-fun Tela03(onNavigateToScreen01: () -> Unit, onNavigateToScreen02: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top
-    ) {
-        Text(text = "Tela 03", fontSize = 36.sp, fontFamily = FontFamily.Cursive)
-        Button(
-            onClick = { onNavigateToScreen01() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Blue)
-        ) {
-            Text(text = "Tela 1")
-        }
-        Button(
-            onClick = { onNavigateToScreen02() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Green)
-        ) {
-            Text(text = "Tela 2")
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun MyPreview() {
-    NavigationComposeTheme {
-        Tela01({}, {})
     }
 }
